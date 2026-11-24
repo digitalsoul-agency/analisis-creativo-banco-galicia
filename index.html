@@ -1290,15 +1290,16 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
   // ---- cover, rail ----
   function drawChrome(obj, plats) {
     const p = P();
+    if (p.vista === 'recos' && recoPlat && recoPlat !== p.plat) recoPlat = p.plat;
     root.dataset.plat = p.plat;
     root.querySelectorAll('.pz-plat').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === p.plat)));
     const pn = $('#platname'); pn.replaceChildren(el('i'), p.plat);
     root.querySelectorAll('.pz-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === p.vista)));
     $('#activas').hidden = p.vista !== 'activas';
     $('#campanas').hidden = p.vista !== 'campanas';
-    const act = p.vista === 'activas';
-    $('#fg-plat').hidden = act; $('#stats').hidden = act; $('#stats-act').hidden = !act;
-    if (act) { pn.replaceChildren(el('i'), 'Todas las plataformas'); root.dataset.plat = 'Todas'; }
+    const act = p.vista === 'activas', todasR = p.vista === 'recos' && !recoPlat;
+    $('#fg-plat').hidden = act; $('#stats').hidden = act || todasR; $('#stats-act').hidden = !(act || todasR);
+    if (act || todasR) { pn.replaceChildren(el('i'), 'Todas las plataformas'); root.dataset.plat = 'Todas'; }
     $('#creativos').hidden = p.vista !== 'creativos';
     $('#views').hidden = p.vista !== 'views';
     $('#claves').hidden = p.vista !== 'claves';
@@ -1333,7 +1334,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
   function drawTakeaway(obj) {
     const t = $('#takeaway'); const p = P();
     t.replaceChildren();
-    if (p.vista === 'activas') { const cs = rowsOf('campSema'); const r = cs && cs.find((x) => x.mes === p.mes); if (!r) { t.textContent = '—'; return; } const B = (x) => Object.assign(el('b'), { textContent: x }); t.append(p.mes === 0 ? 'En lo que va de 2026 hubo ' : `En ${MES[p.mes].toLowerCase()} hay `, B(`${r.n} ${r.n === 1 ? 'campaña activa' : 'campañas activas'}`), ': ', B(`${r.verde} ${r.verde === 1 ? 'viene' : 'vienen'} bien`), ', ', B(`${r.mixta} ${r.mixta === 1 ? 'mixta' : 'mixtas'}`), ' y ', B(`${r.rojo} ${r.rojo === 1 ? 'necesita' : 'necesitan'} atención`), '.');
+    if (p.vista === 'activas' || (p.vista === 'recos' && !recoPlat)) { const cs = rowsOf('campSema'); const r = cs && cs.find((x) => x.mes === p.mes); if (!r) { t.textContent = '—'; return; } const B = (x) => Object.assign(el('b'), { textContent: x }); t.append(p.mes === 0 ? 'En lo que va de 2026 hubo ' : `En ${MES[p.mes].toLowerCase()} hay `, B(`${r.n} ${r.n === 1 ? 'campaña activa' : 'campañas activas'}`), ': ', B(`${r.verde} ${r.verde === 1 ? 'viene' : 'vienen'} bien`), ', ', B(`${r.mixta} ${r.mixta === 1 ? 'mixta' : 'mixtas'}`), ' y ', B(`${r.rojo} ${r.rojo === 1 ? 'necesita' : 'necesitan'} atención`), '.');
       const es = rowsOf('estado') || [];
       if (p.mes > 0) for (const pl of ['TikTok', 'Meta', 'YouTube']) { const ms = es.filter((x) => x.plat === pl && x.mes > 0).map((x) => x.mes); const last = ms.length ? Math.max(...ms) : 0; if (last && last < p.mes) { const w = el('span', 'pz-miss', ` ${pl} todavía no tiene datos de ${MES[p.mes].toLowerCase()} en la planilla (llegan hasta ${MES[last].toLowerCase()}), así que no aparece en este mes.`); t.append(w); } }
       return; }
@@ -1719,7 +1720,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
     cards.replaceChildren(); fil.replaceChildren();
     const fecha = rows.length ? rows[0]['Actualizado'] : '—';
     $('#reco-sub').textContent = `Piezas del mes elegido arriba. Primero, las de las campañas que están en rojo en "Campañas activas". Después, piezas que rinden por debajo del benchmark aunque su campaña venga bien. Revisión del ${fecha}.`;
-    for (const k of [null, 'TikTok', 'Meta', 'YouTube']) { const n = rows.filter((x) => !k || x['Plataforma'] === k).length; if (k && !n) continue; const b = el('button', '', k || 'Todas'); b.setAttribute('aria-pressed', String(recoPlat === k)); b.addEventListener('click', () => { recoPlat = k; drawRecos(); }); fil.append(b); }
+    for (const k of [null, 'TikTok', 'Meta', 'YouTube']) { const n = rows.filter((x) => !k || x['Plataforma'] === k).length; if (k && !n) continue; const b = el('button', '', k || 'Todas'); b.setAttribute('aria-pressed', String(recoPlat === k)); b.addEventListener('click', () => { recoPlat = k; if (k && k !== P().plat) { set({ plat: k }); return; } const o = rowsOf('objetivos'); drawChrome(o, rowsOf('plataformas')); drawTakeaway(o); drawBench(o); if (!k) heroAct(); drawRecos(); }); fil.append(b); }
     const pz = rowsOf('piezas') || [];
     const PRI = { Alta: 0, Media: 1, Baja: 2 };
     if (recoCamp) { const nm = (rows.map((x) => conceptOf(x['Campaña'])).find((k) => k.key === recoCamp) || {}).nombre || recoCamp.split('|').pop(); const chip = el('button', 'pz-rcamp', 'Campaña: ' + nm + '  ✕'); chip.title = 'Ver todas las campañas'; chip.addEventListener('click', () => { recoCamp = null; dash.setLink('recos'); drawRecos(); }); fil.prepend(chip); }
@@ -1890,6 +1891,17 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
   $('#act-q').addEventListener('input', (e) => { aq = e.target.value.trim().toLowerCase(); drawActivas(); });
   $('#act-sort').addEventListener('change', (e) => { asort = e.target.value; drawActivas(); });
   $('#act-cards').addEventListener('click', (e) => { const c = e.target.closest('[data-base]'); if (!c) return; set({ vista: 'creativos', plat: c.dataset.plat, obj: c.dataset.obj, camp: c.dataset.base }); dash.setLink('creativos'); $('#filtros').scrollIntoView({ block: 'start' }); });
+  function heroAct() {
+    const p = P(), est = rowsOf('estado'), csm = rowsOf('campSema') || [];
+    if (!est) return;
+    const totAll = csm.find((x) => x.mes === p.mes && x.plat === 'Todas');
+    const all = est.find((x) => x.mes === p.mes && x.plat === 'Todas' && x.obj === '');
+    const mk = (id, f, txt) => { const e = $(id); e.textContent = txt; if (all) Object.assign(e.dataset, { source: 'estado', field: f, where: 'id=' + all.id }); };
+    mk('#sa-cost', 'cost', all ? moneyC(all.cost) : '—');
+    for (const [id, f] of [['#sa-n', 'n'], ['#sa-verde', 'verde'], ['#sa-mixta', 'mixta'], ['#sa-rojo', 'rojo']]) { const e = $(id); e.textContent = totAll ? String(totAll[f]) : '—'; if (totAll) Object.assign(e.dataset, { source: 'campSema', field: f, where: 'id=' + totAll.id }); }
+    $('#sa-per').textContent = p.mes === 0 ? 'Acumulado 2026' : MES[p.mes] + ' 2026';
+    $('#sa-plats').textContent = 'en ' + ['TikTok', 'Meta', 'YouTube'].map((pl) => { const r = csm.find((x) => x.mes === p.mes && x.plat === pl); return r ? `${pl} ${r.n}` : null; }).filter(Boolean).join(' · ');
+  }
   function drawActivas() {
     const p = P(), est = rowsOf('estado'), cb = rowsOf('campanas_base'), cp = rowsOf('campPiezas') || [];
     const sema = $('#act-sema'), ps = $('#act-plats'), cards = $('#act-cards');
@@ -2183,6 +2195,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
     const est0 = rowsOf('estado');
     if (!mesInit && est0) { mesInit = true; const mx = d3.max(est0, (r) => r.mes); if (p.mes === 0 && (!location.hash || location.hash === '#revisar' || location.hash.startsWith('#recos')) && mx) { set({ mes: mx }); return; } }
     drawChrome(obj, plats); drawTakeaway(obj); drawBench(obj);
+    if (p.vista === 'recos' && !recoPlat) heroAct();
     if (p.vista === 'activas') drawActivas();
     if (p.vista === 'campanas') { drawObjCards(obj); drawScores(rowsOf('scores'), rowsOf('piezas')); drawCampChips(obj); drawCamps(camp); }
     else if (p.vista === 'creativos') {
