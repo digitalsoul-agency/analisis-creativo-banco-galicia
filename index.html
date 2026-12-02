@@ -825,6 +825,12 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
 .pz-rc-pri { margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .pz-rc h3 { margin: 0; font-size: 16px; line-height: 1.3; }
 .pz-rc .camp { font-size: 12px; color: var(--color-fg-muted); word-break: break-word; }
+.pz-adname { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 1.35; color: var(--color-fg-muted); background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.18); border-radius: 6px; padding: 4px 6px; margin: 2px 0; }
+.pz-adname .k { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.pz-adname code { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; overflow-wrap: anywhere; user-select: all; color: inherit; background: none; }
+.pz-adname button { border: 0; background: none; cursor: pointer; font-size: 12px; padding: 0 2px; color: inherit; opacity: .7; }
+.pz-adname button:hover { opacity: 1; }
+.pz-fhead .pz-adname, .pz-adname.big { font-size: 12px; margin-top: 8px; max-width: 100%; }
 .pz-rc .diag { font-size: 13.5px; line-height: 1.45; }
 .pz-rc .lbl { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--color-fg-muted); }
 .pz-rc ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; }
@@ -1119,6 +1125,9 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
   const root = document.getElementById('pulso');
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const adNameEl = (name, big) => { if (!name) return null; const w = el('div', 'pz-adname' + (big ? ' big' : '')); w.title = 'Nombre exacto del anuncio en la plataforma (Ad name)'; const b = el('button', '', '⧉'); b.type = 'button'; b.title = 'Copiar ad name'; b.setAttribute('aria-label', 'Copiar ad name');
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); const ok = () => { b.textContent = '✓'; setTimeout(() => { b.textContent = '⧉'; }, 1200); }; const t = String(name); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => {}); else { const ta = document.createElement('textarea'); ta.value = t; document.body.append(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) {} ta.remove(); } });
+    w.append(el('span', 'k', 'Ad name'), el('code', '', String(name)), b); return w; };
   const nf = (o) => new Intl.NumberFormat('es-AR', o);
   const money = (v, d) => v == null ? '—' : '$ ' + nf({ maximumFractionDigits: d ?? (v < 10 ? 2 : 0), minimumFractionDigits: d ?? (v < 10 ? 2 : 0) }).format(v);
   const moneyC = (v) => v == null ? '—' : '$ ' + nf({ notation: 'compact', maximumFractionDigits: 1 }).format(v);
@@ -1775,7 +1784,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
       const top = el('div', 'pz-rc-top'); const pt = el('span', 'pz-ftag', x['Plataforma']); pt.style.background = PLATC[x['Plataforma']] || '#555'; pt.style.color = '#fff';
       const pri = el('span', 'pz-rc-pri', 'Prioridad ' + String(x['Prioridad']).toLowerCase()); pri.style.color = x['Prioridad'] === 'Alta' ? '#e5484d' : '#b7791f'; pri.title = x['Prioridad'] === 'Alta' ? 'Score menor a 35 o mucha inversión: conviene cambiarla primero.' : 'Rinde por debajo del benchmark, pero con menos impacto.';
       top.append(pt, objTag(x['Objetivo']), scoreChip(x['Score'] === '' ? null : +x['Score']), pri);
-      { const cn = conceptOf(x['Campaña']).nombre, nc = parseCamp(x['Campaña']).nice; const cm = el('div', 'camp'); cm.append(el('b', '', 'Campaña: ' + cn), /R&F/.test(x['Campaña']) ? ' · R&F' : ''); cm.title = x['Campaña']; c.append(top, el('h3', '', shortName(x['Plataforma'], x['Pieza'])), cm); }
+      { const cn = conceptOf(x['Campaña']).nombre, nc = parseCamp(x['Campaña']).nice; const cm = el('div', 'camp'); cm.append(el('b', '', 'Campaña: ' + cn), /R&F/.test(x['Campaña']) ? ' · R&F' : ''); cm.title = x['Campaña']; c.append(top, el('h3', '', shortName(x['Plataforma'], x['Pieza']))); const an = adNameEl(x['Pieza']); if (an) c.append(an); c.append(cm); }
       const mm = x._mm;
       if (mm) {
         const tags = el('div', 'pz-rtags'); const tg = (t) => tags.append(el('span', 'pz-rtag', t));
@@ -1829,7 +1838,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
     tags.append(tier, el('span', 'pz-ftag', r.plat), Object.assign(el('span', 'pz-ftag', r.obj), { style: `background:${oc(r.obj)};color:#fff` }), el('span', 'pz-ftag', r.formato), el('span', 'pz-ftag', p.mes === 0 ? 'Acumulado 2026' : MES[p.mes] + ' 2026'));
     const sc = el('span', '', r.score == null ? '' : String(r.score)); Object.assign(sc.dataset, { source: 'piezas', field: 'score', where: 'id=' + r.id }); sc.hidden = true;
     const flk = linkEl(r, r.plat === 'TikTok' ? 'Ver el video en TikTok ↗' : 'Ver la miniatura del anuncio ↗');
-    info.append(el('div', 'pz-eyebrow', 'Ficha de pieza'), el('h3', 'pz-fname', r.nombre), el('div', 'pz-fmeta', `${pc.line} · ${pc.nice}${r.rank ? ` · puesto ${r.rank} de ${r.rankN} en ${r.obj}` : ''}`), tags, sc);
+    info.append(el('div', 'pz-eyebrow', 'Ficha de pieza'), el('h3', 'pz-fname', r.nombre), el('div', 'pz-fmeta', `${pc.line} · ${pc.nice}${r.rank ? ` · puesto ${r.rank} de ${r.rankN} en ${r.obj}` : ''}`), tags, sc); { const an = adNameEl(r.crea, true); if (an) info.insertBefore(an, tags); }
     if (flk) { flk.style.display = 'inline-block'; flk.style.marginTop = '10px'; info.append(flk); }
     fh.append(ringBox, info);
     // reading
