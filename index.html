@@ -40,10 +40,10 @@
     youtube: [975957291, ['Date','Campaign','Insertion order','Impressions','Video completions','Clicks','Revenue']],
     yt_creativos: [359190814, ['Month','Campaign','Insertion order','TrueView Ad name','Impressions','Views']],
     recos: [1760490960, null] };
-  TABS.meta_rec = [1112026111, TABS.meta[1]];
+  TABS.meta_rec = [1112026111, TABS.meta[1].concat(['Account ID', 'Ad ID', 'Link to promoted post', 'Link to promoted Instagram post'])];
   const NUM = /^-?\d+(,\d+)?$/;
   const conv = (name, text) => { const v = d3.csvParseRows(text.replace(/\r/g, '')); if (!TABS[name][1]) { const h = v[0] || []; return v.slice(1).filter((r) => r.some((c) => c)).map((r) => Object.fromEntries(h.map((c, k) => [c, r[k] ?? '']))); } const head = v[0], cols = TABS[name][1], idx = cols.map((c) => head.indexOf(c)), out = [];
-    for (let i = 1; i < v.length; i++) { const r = v[i], o = {}; cols.forEach((c, j) => { const x = idx[j] < 0 ? '' : (r[idx[j]] ?? ''); o[c] = NUM.test(x) ? parseFloat(x.replace(',', '.')) : x; });
+    for (let i = 1; i < v.length; i++) { const r = v[i], o = {}; cols.forEach((c, j) => { const x = idx[j] < 0 ? '' : (r[idx[j]] ?? ''); o[c] = NUM.test(x) && !/ ID$/.test(c) ? parseFloat(x.replace(',', '.')) : x; });
       const imp = o.Impressions; if (typeof imp !== 'number' || imp <= 0) { if (name !== 'youtube' || !o['Video completions']) continue; } out.push(o); } return out; };
   const waitD3 = () => new Promise((res) => { const t = () => (window.d3 ? res() : setTimeout(t, 50)); t(); });
   window.sgn = (d) => (d == null || Math.abs(d) < 0.05 ? 0 : Math.sign(d));
@@ -52,7 +52,7 @@
   const getCsv = (u, n = 3) => { const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 30000); return fetch(u, { cache: 'no-store', signal: ac.signal }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).finally(() => clearTimeout(to)); };
   const getCsvR = (u, n = 3) => getCsv(u).catch((e) => n > 1 ? new Promise((ok) => setTimeout(ok, 1500)).then(() => getCsvR(u, n - 1)) : Promise.reject(e));
   waitD3().then(() => Promise.all(Object.entries(TABS).map(([n, [g]]) => getCsvR(SHEET + g).then((t) => [n, conv(n, t)]).catch((e) => { if (n === 'recos' || n === 'meta_rec') return [n, []]; throw e; }))))
-    .then((all) => { raw = Object.fromEntries(all); if (raw.meta_rec && raw.meta_rec.length) { const th = new Map(); for (const r of raw.meta) if (r['Ad creative image URL'] || r['Ad creative thumbnail URL']) th.set(r['Ad name'], r); for (const r of raw.meta_rec) { const o = th.get(r['Ad name']); if (o) { r['Ad creative image URL'] = o['Ad creative image URL']; r['Ad creative thumbnail URL'] = o['Ad creative thumbnail URL']; } } const ms = new Set(raw.meta_rec.map((r) => r.Month)); raw.meta = raw.meta.filter((r) => !ms.has(r.Month)).concat(raw.meta_rec); } delete raw.meta_rec; status = 'ok'; const u = document.getElementById('upd'); if (u) u.textContent = 'Datos en vivo de la planilla · leídos el ' + new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }); fire(); }).catch(() => { status = 'error'; fire(); msg('No se pudieron leer los datos de la planilla (puede ser la conexión o que Google tardó demasiado).', true); });
+    .then((all) => { raw = Object.fromEntries(all); { const vig = (u) => { const m = /[?&]oe=([0-9A-Fa-f]{6,})/.exec(u || ''); return !m || parseInt(m[1], 16) * 1000 > Date.now() + 3600000; }; for (const r of [...(raw.meta || []), ...(raw.meta_rec || [])]) for (const c of ['Ad creative image URL', 'Ad creative thumbnail URL']) if (r[c] && !vig(r[c])) r[c] = ''; } if (raw.meta_rec && raw.meta_rec.length) { const th = new Map(); for (const r of raw.meta) if (r['Ad creative image URL'] || r['Ad creative thumbnail URL']) th.set(r['Ad name'], r); for (const r of raw.meta_rec) { const o = !(r['Ad creative image URL'] || r['Ad creative thumbnail URL']) && th.get(r['Ad name']); if (o) { r['Ad creative image URL'] = o['Ad creative image URL']; r['Ad creative thumbnail URL'] = o['Ad creative thumbnail URL']; } } const ms = new Set(raw.meta_rec.map((r) => r.Month)); raw.meta = raw.meta.filter((r) => !ms.has(r.Month)).concat(raw.meta_rec); } delete raw.meta_rec; status = 'ok'; const u = document.getElementById('upd'); if (u) u.textContent = 'Datos en vivo de la planilla · leídos el ' + new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }); fire(); }).catch(() => { status = 'error'; fire(); msg('No se pudieron leer los datos de la planilla (puede ser la conexión o que Google tardó demasiado).', true); });
 })();
 </script>
 </head><body><div id="dash-root">
@@ -166,10 +166,11 @@ dash.calc("creativos", { inputs: ["tiktok", "meta", "yt_creativos", "youtube"], 
       imp, cost: n(r['CPM']) * imp / 1000, clicks: n(r['Clicks']), views: n(r['2-second video views']), vtrn: n(r['6-second video views']),
       eng: n(r['Paid likes']) + n(r['Paid shares']) + n(r['Paid follows']) + n(r['Paid comments']) });
   }
-  for (const r of meta) {
+  const metaLink = (r) => { for (const u of [r['Link to promoted Instagram post'], r['Link to promoted post']]) if (typeof u === 'string' && /^https:\/\/(www\.)?(instagram|facebook)\.com\//.test(u)) return u; const id = r['Ad ID'], ac = r['Account ID']; return id && ac ? 'https://adsmanager.facebook.com/adsmanager/manage/ads?act=' + ac + '&selected_ad_ids=' + id : ''; };
+  for (const r of meta.slice().sort((a, b) => n(b['Impressions']) - n(a['Impressions']))) {
     const imp = n(r['Impressions']); if (!imp) continue;
     recs.push({ plat: 'Meta', mes: n(r['Month']), obj: objMeta(r['Campaign objective']), camp: r['Campaign name'], crea: r['Ad name'],
-      nombre: nameMeta(r['Ad name']), formato: fmtMeta(r['Ad name']), est: false, link: '', thumb: r['Ad creative image URL'] || r['Ad creative thumbnail URL'] || '',
+      nombre: nameMeta(r['Ad name']), formato: fmtMeta(r['Ad name']), est: false, link: metaLink(r), thumb: r['Ad creative image URL'] || r['Ad creative thumbnail URL'] || '',
       imp, cost: n(r['Cost']), clicks: n(r['Link clicks']), views: n(r['ThruPlay actions']), vtrn: n(r['ThruPlay actions']), eng: n(r['Page engagements']), clall: n(r['Clicks (all)']),
       m25: n(r['Video watches at 25%']), m50: n(r['Video watches at 50%']), m75: n(r['Video watches at 75%']), m100: n(r['Video watches at 100%']) });
   }
@@ -186,7 +187,7 @@ dash.calc("creativos", { inputs: ["tiktok", "meta", "yt_creativos", "youtube"], 
     const g = groups.get(k) || { rf: !!x.rf, plat: x.plat, mes, obj: x.obj, camp: x.camp, crea: x.crea, nombre: x.nombre, formato: x.formato, est: x.est, link: '', thumb: '', imp: 0, cost: 0, clicks: 0, views: 0, vtrn: 0, eng: 0, clall: 0, v2: 0, v6: 0, q25: 0, q50: 0, q75: 0, q100: 0, m25: 0, m50: 0, m75: 0, m100: 0 };
     for (const f of ['imp', 'cost', 'clicks', 'views', 'vtrn', 'eng', 'clall', 'v2', 'v6', 'q25', 'q50', 'q75', 'q100', 'm25', 'm50', 'm75', 'm100']) g[f] += x[f] || 0;
     if (!g.link && typeof x.link === 'string' && /^https:\/\//.test(x.link)) g.link = x.link;
-    if (typeof x.thumb === 'string' && /^https?:\/\//.test(x.thumb)) g.thumb = x.thumb;
+    if ((x.plat !== 'Meta' || !g.thumb) && typeof x.thumb === 'string' && /^https?:\/\//.test(x.thumb)) g.thumb = x.thumb;
     groups.set(k, g);
   }
   const val = (m, g) => ({ CPM: g.imp && g.cost ? g.cost / g.imp * 1000 : null, CPV: g.views && g.cost ? g.cost / g.views : null, CPC: g.clicks ? g.cost / g.clicks : null,
@@ -1146,7 +1147,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
   const OBJC = { Alcance: '#3b82f6', Views: '#8b5cf6', 'Views Shorts': '#d946ef', 'Tráfico': '#14b8a6', Engagement: '#f59e0b', Leads: '#64748b' };
   const oc = (o) => OBJC[o] || '#64748b';
   const objTag = (o) => { const t = el('span', 'pz-tag obj', o); t.style.setProperty('--oc', oc(o)); return t; };
-  const linkEl = (r, txt) => { if (!r.link || !/^https:\/\//.test(r.link)) return null; const a = document.createElement('a'); a.className = 'pz-link'; a.href = r.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = txt || (r.plat === 'TikTok' ? 'Ver video ↗' : 'Ver miniatura ↗'); a.addEventListener('click', (e) => e.stopPropagation()); return a; };
+  const linkEl = (r, txt) => { if (!r.link || !/^https:\/\//.test(r.link)) return null; const a = document.createElement('a'); a.className = 'pz-link'; a.href = r.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = txt || (r.plat === 'TikTok' ? 'Ver video ↗' : r.plat === 'Meta' ? 'Ver anuncio ↗' : 'Ver miniatura ↗'); a.addEventListener('click', (e) => e.stopPropagation()); return a; };
   const scoreChip = (sc) => { const c = el('span', 'pz-score', sc == null ? '—' : String(sc)); c.style.background = TIER(sc)[0]; c.title = TIER(sc)[1]; return c; };
   const set = (o) => dash.setParams(o);
   const rowsOf = (id) => { const d = dash.data(id); return d.status === 'ok' && Array.isArray(d.data) ? d.data : null; };
@@ -1687,7 +1688,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
   const thumbEl = (r, size) => { if (!r) return null; const sz = (size || 34) + 'px'; const has = r.thumb && /^https?:\/\//.test(r.thumb); const href = r.link && /^https:\/\//.test(r.link) ? r.link : has ? r.thumb.replace(/^http:/, 'https:') : null;
     const a = document.createElement(href ? 'a' : 'span'); a.className = 'pz-thumb'; if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; } a.style.width = a.style.height = sz; a.style.setProperty('--pc', PLATC[r.plat] || '#888');
     const ph = () => { a.classList.add('ph'); a.replaceChildren(el('span', 'ic', r.plat === 'TikTok' ? '▶' : r.plat === 'YouTube' ? '▶' : '◼')); a.title = (r.plat === 'YouTube' ? 'YouTube todavía no trae imagen por pieza en la planilla' : 'Sin imagen en la planilla') + (href ? '. Tocá para ver la pieza.' : ''); };
-    if (has) { a.title = r.plat === 'TikTok' ? 'Ver el video' : 'Ver la imagen'; const im = document.createElement('img'); im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = r.thumb.replace(/^http:/, 'https:'); im.addEventListener('error', ph); a.append(im); } else ph();
+    if (has) { a.title = r.plat === 'TikTok' ? 'Ver el video' : r.plat === 'Meta' && href === r.link ? 'Ver el anuncio' : 'Ver la imagen'; const im = document.createElement('img'); im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = r.thumb.replace(/^http:/, 'https:'); im.addEventListener('error', ph); a.append(im); } else ph();
     a.addEventListener('click', (e) => e.stopPropagation()); return a; };
   const nameCell = (r) => { const w = el('div', 'pz-nrow'); const t = thumbEl(r, 34); if (t) w.append(t); const d = el('div', 'pz-cn'); d.append(r.nombre); const b = bulb(r); if (b) d.append(' ', b); w.append(d); return w; };
   const conceptOf = (b) => {
@@ -1837,7 +1838,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
     const tier = el('span', 'pz-ftag', tl); tier.style.background = tc; tier.style.color = '#fff';
     tags.append(tier, el('span', 'pz-ftag', r.plat), Object.assign(el('span', 'pz-ftag', r.obj), { style: `background:${oc(r.obj)};color:#fff` }), el('span', 'pz-ftag', r.formato), el('span', 'pz-ftag', p.mes === 0 ? 'Acumulado 2026' : MES[p.mes] + ' 2026'));
     const sc = el('span', '', r.score == null ? '' : String(r.score)); Object.assign(sc.dataset, { source: 'piezas', field: 'score', where: 'id=' + r.id }); sc.hidden = true;
-    const flk = linkEl(r, r.plat === 'TikTok' ? 'Ver el video en TikTok ↗' : 'Ver la miniatura del anuncio ↗');
+    const flk = linkEl(r, r.plat === 'TikTok' ? 'Ver el video en TikTok ↗' : /instagram\.com/.test(r.link) ? 'Ver el post en Instagram ↗' : /facebook\.com/.test(r.link) ? 'Ver el post en Facebook ↗' : /adsmanager/.test(r.link) ? 'Ver el anuncio en el Administrador de anuncios ↗' : 'Ver la miniatura del anuncio ↗');
     info.append(el('div', 'pz-eyebrow', 'Ficha de pieza'), el('h3', 'pz-fname', r.nombre), el('div', 'pz-fmeta', `${pc.line} · ${pc.nice}${r.rank ? ` · puesto ${r.rank} de ${r.rankN} en ${r.obj}` : ''}`), tags, sc); { const an = adNameEl(r.crea, true); if (an) info.insertBefore(an, tags); }
     if (flk) { flk.style.display = 'inline-block'; flk.style.marginTop = '10px'; info.append(flk); }
     fh.append(ringBox, info);
