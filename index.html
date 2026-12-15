@@ -776,6 +776,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
 .pz-guide ol { margin: 10px 0 2px; padding-left: 20px; display: grid; gap: 6px; }
 .pz-link { font-size: 12px; color: var(--acc); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .pz-link:hover { text-decoration: underline; }
+.pz-cn .pz-link { font-size: 11.5px; }
 .pz-ficha .pz-link { color: var(--hi2); font-size: 13px; }
 
 /* footer */
@@ -1590,7 +1591,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
       const tr = el('tr', 'go'); tr.dataset.key = r.id; tr.tabIndex = 0;
       const c1 = el('td'); const cm = el('div', 'pz-cm'); cm.append(el('span', 'pz-tag', r.formato), el('span', 'pz-muted', parseCamp(r.camp).nice)); const lk = linkEl(r); if (lk) cm.append(lk);
       const cs = el('td', 'num'); cs.append(scoreChip(r.score));
-      c1.append(nameCell(r), cm);
+      c1.append(nameCell(r, true), cm);
       const c2 = el('td', 'num'); const ic = el('div', 'pz-impcell'); const ib = el('div', 'pz-impbar'); const s = el('span'); s.style.width = (r.imp / maxImp) * 100 + '%'; ib.append(s); ic.append(el('div', '', big(r.imp)), ib); c2.append(ic);
       const c3 = el('td', 'num pz-hide', moneyC(r.cost) + (r.est ? '*' : ''));
       const kc = (k, v, d, b) => { const td = el('td', 'num'); const w = el('div', 'pz-kc'); w.append(el('div', '', fmtK(k, v)), badge(d, b, k)); td.append(w); return td; };
@@ -1690,7 +1691,7 @@ dash.calc("campSema", { inputs: ["campanias"], title: "Semáforo de campañas", 
     const ph = () => { a.classList.add('ph'); a.replaceChildren(el('span', 'ic', r.plat === 'TikTok' ? '▶' : r.plat === 'YouTube' ? '▶' : '◼')); a.title = (r.plat === 'YouTube' ? 'YouTube todavía no trae imagen por pieza en la planilla' : 'Sin imagen en la planilla') + (href ? '. Tocá para ver la pieza.' : ''); };
     if (has) { a.title = r.plat === 'TikTok' ? 'Ver el video' : r.plat === 'Meta' && href === r.link ? 'Ver el anuncio' : 'Ver la imagen'; const im = document.createElement('img'); im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = r.thumb.replace(/^http:/, 'https:'); im.addEventListener('error', ph); a.append(im); } else ph();
     a.addEventListener('click', (e) => e.stopPropagation()); return a; };
-  const nameCell = (r) => { const w = el('div', 'pz-nrow'); const t = thumbEl(r, 34); if (t) w.append(t); const d = el('div', 'pz-cn'); d.append(r.nombre); const b = bulb(r); if (b) d.append(' ', b); w.append(d); return w; };
+  const nameCell = (r, sinLink) => { const w = el('div', 'pz-nrow'); const t = thumbEl(r, 44); if (t) w.append(t); const d = el('div', 'pz-cn'); d.append(r.nombre); const b = bulb(r); if (b) d.append(' ', b); if (!sinLink) { const lk = linkEl(r); if (lk) d.append(el('br'), lk); } w.append(d); return w; };
   const conceptOf = (b) => {
     const NOISE = /^(ALCANCE|REPRODUCCION[ -]VIDEO|TRAFICO|VIEWS|INTERACCION|CONSIDERACION|ENGAGEMENT|R&F|AO|REDES|A\/B-TEST|LEADS|CONVERSIONES)$/;
     const MON = /^(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE|20\d\d(-20\d\d)?)$/;
